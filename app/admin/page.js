@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ALBUM, CEREMONY, COLORS, PARTY, PRESETS, SLOTS, STYLES, shortName } from "@/lib/config";
+import { ALBUM, CEREMONY, COLORS, PARTY, PRESETS, SLOTS, STYLES, shortName, youtubeId } from "@/lib/config";
 import { background } from "@/lib/patterns";
 import "./admin.css";
 
@@ -30,7 +30,7 @@ const PARTY_FIELDS = [text("title", "Tiêu đề tiệc", { hint: "Ví dụ: Ti�
 const STEPS = [
   { group: "Cốt lõi", id: "basic", title: "Thông tin cơ bản", missing: (f) => !f.groom || !f.bride,
     fields: [person("groom", "Chú rể"), person("bride", "Cô dâu")] },
-  { group: "Cốt lõi", id: "hero", title: "Ảnh mở đầu thiệp", fields: [text("heroText", "Dòng chữ trên ảnh"), photo("anh-bia")] },
+  { group: "Cốt lõi", id: "hero",  title: "Ảnh mở đầu thiệp", fields: [text("heroText", "Dòng chữ trên ảnh"), photo("anh-bia")] },
   { group: "Cốt lõi", id: "family", title: "Thông tin gia đình",
     fields: [family("groom", "Nhà trai"), family("bride", "Nhà gái"), area("announce", "Lời báo tin")] },
   { group: "Cốt lõi", id: "ceremony", title: "Lễ Thành Hôn", missing: (f) => f.ceremonies.some((c) => !c.date),
@@ -49,16 +49,16 @@ const STEPS = [
     fields: [toggle("showCountdown", "Đếm ngược ngày cưới"), text("countDate", "Ngày đích", { input: "date", hint: "Để trống sẽ lấy theo lễ cưới." }),
       text("countTime", "Giờ đích", { input: "time" }), choice("countStyle")] },
   { group: "Cốt lõi", id: "thanks", title: "Lời cảm ơn", fields: [area("thanks", "Lời cảm ơn cuối thiệp")] },
-  { group: "Cốt lõi", id: "music", title: "Nhạc nền", fields: [photo("nhac")] },
-  { group: "Mở rộng", id: "timeline", title: "Lịch trình",
+  { group: "Cốt lõi", id: "music",  title: "Nhạc nền", fields: [text("youtube", "Link YouTube", { hint: "Dán link video rồi bấm Lưu. Thiệp sẽ hiện trình phát YouTube nhỏ. Để trống thì dùng file MP3 bên dưới.", check: (v) => v && !youtubeId(v) && "Link YouTube chưa đúng" }), photo("nhac")] },
+  { group: "Mở rộng", id: "timeline",  title: "Lịch trình",
     fields: [toggle("showTimeline", "Hiện lịch trình"), area("timeline", "Mỗi dòng: giờ, dấu cách, nội dung", { rows: 6 })] },
-  { group: "Mở rộng", id: "rsvp", title: "Xác nhận tham dự", fields: [toggle("showRsvp", "Hiện form xác nhận")] },
+  { group: "Mở rộng", id: "rsvp",title: "Xác nhận tham dự", fields: [toggle("showRsvp", "Hiện form xác nhận")] },
   { group: "Cài đặt", id: "look", title: "Giao diện", fields: [choice("cover"), choice("bg"), choice("frame")] },
-  { group: "Cài đặt", id: "color",title: "Màu sắc", fields: [{ type: "colors" }] },
+  { group: "Cài đặt", id: "color", title: "Màu sắc", fields: [{ type: "colors" }] },
 ];
 
-const MENU = [{ id: "dashboard", title: "Tổng quan", group: "" },
-  ...STEPS.slice(0, 13), { id: "guests", icon: "🔗", title: "Link mời khách", group: "Mở rộng" }, ...STEPS.slice(13)];
+const MENU = [{ id: "dashboard", icon: "📊", title: "Tổng quan", group: "" },
+  ...STEPS.slice(0, 13), { id: "guests", title: "Link mời khách", group: "Mở rộng" }, ...STEPS.slice(13)];
 
 // Chặn nội dung bị Excel hiểu thành công thức
 const cell = (v) => {
@@ -112,11 +112,11 @@ function Dashboard({ rows, onRefresh, onRemove }) {
   );
 }
 
-function GuestLinks() {
+function GuestLinks({ card }) {
   const [names, setNames] = useState("");
   const [copied, setCopied] = useState("");
   const list = names.split("\n").map((n) => n.trim()).filter(Boolean);
-  const link = (name) => `${window.location.origin}/?to=${encodeURIComponent(name)}`;
+  const link = (name) => `${window.location.origin}/?${card > 1 ? `c=${card}&` : ""}to=${encodeURIComponent(name)}`;
   async function copy(name) {
     try {
       await navigator.clipboard.writeText(link(name));
@@ -164,9 +164,9 @@ export default function Admin() {
   }
 
   // keepForm: tải lại số liệu mà không làm mất phần đang sửa
-  async function load(keepForm) {
+  async function load(keepForm, id = data?.card ?? 1) {
     try {
-      const next = await api("/api/admin", { cache: "no-store" });
+      const next = await api(`/api/admin?c=${id}`, { cache: "no-store" });
       setData(next);
       if (!keepForm) setForm(next.settings);
       setMessage("");
@@ -180,8 +180,9 @@ export default function Admin() {
   async function save() {
     setMessage("Đang lưu...");
     try {
-      await api("/api/admin", { method: "PUT", body: JSON.stringify(form) });
+      await api(`/api/admin?c=${data.card}`, { method: "PUT", body: JSON.stringify(form) });
       setDirty(false);
+      await load(true);
       setMessage(`✓ Đã lưu ${new Date().toLocaleTimeString("vi-VN")}`);
     } catch (e) {
       setMessage(e.message);
@@ -204,7 +205,7 @@ export default function Admin() {
     if (!file) return;
     say(slot, "Đang tải lên...");
     try {
-      await api(`/api/upload?slot=${slot}`, { method: "POST", headers: { "content-type": file.type }, body: file });
+      await api(`/api/upload?slot=${slot}&c=${data.card}`, { method: "POST", headers: { "content-type": file.type }, body: file });
       say(slot, "Đã lưu ✓");
       await load(true);
     } catch (e) {
@@ -215,7 +216,7 @@ export default function Admin() {
   async function removeMedia(slot) {
     if (!confirm(`Xoá ${SLOTS[slot]}?`)) return;
     try {
-      await api(`/api/admin?slot=${slot}`, { method: "DELETE" });
+      await api(`/api/admin?slot=${slot}&c=${data.card}`, { method: "DELETE" });
       say(slot, "");
       await load(true);
     } catch (e) {
@@ -228,6 +229,34 @@ export default function Admin() {
     const empty = ALBUM.filter((slot) => !data.media[slot]);
     for (const [i, file] of [...files].slice(0, empty.length).entries()) await upload(empty[i], file);
     say("album", files.length > empty.length ? `Album chỉ còn ${empty.length} chỗ trống` : "");
+  }
+
+  async function openCard(id) {
+    setDirty(false);
+    setStatus({});
+    await load(false, id);
+  }
+  const canLeave = () => !dirty || confirm("Thay đổi chưa lưu sẽ mất. Tiếp tục?");
+
+  async function addCard() {
+    if (!canLeave()) return;
+    try {
+      const { id } = await api("/api/admin", { method: "POST" });
+      await openCard(id);
+      setCurrent("basic");
+    } catch (e) {
+      setMessage(e.message);
+    }
+  }
+
+  async function removeCard() {
+    if (!confirm("Xoá thiệp này cùng toàn bộ ảnh, nhạc và danh sách khách của nó? Không khôi phục được.")) return;
+    try {
+      await api(`/api/admin?card=${data.card}`, { method: "DELETE" });
+      await openCard(1);
+    } catch (e) {
+      setMessage(e.message);
+    }
   }
 
   if (!data) {
@@ -290,7 +319,7 @@ export default function Admin() {
     }
     if (f.type === "album") {
       return (
-        <div key="album">
+        <div key="album-photos">
           <label htmlFor="many">Thêm nhiều ảnh một lúc (tối đa 10 ảnh)</label>
           <input id="many" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { uploadMany(e.target.files); e.target.value = ""; }} />
           <small role="status">{status.album}</small>
@@ -341,6 +370,7 @@ export default function Admin() {
         {f.type === "area"
           ? <textarea id={id} rows={f.rows || 3} value={values[f.key]} onChange={(e) => update({ [f.key]: e.target.value })} />
           : <input id={id} type={f.input || "text"} value={values[f.key]} placeholder={f.auto && shortName(values[f.auto], "")} onChange={(e) => update({ [f.key]: e.target.value })} />}
+        {f.check?.(values[f.key]) && <small className="warn">{f.check(values[f.key])}</small>}
         {f.hint && <small>{f.hint}</small>}
       </div>
     );
@@ -354,8 +384,13 @@ export default function Admin() {
     <div className="admin shell">
       <header>
         <b>囍 Quản trị thiệp cưới</b>
+        <select aria-label="Chọn thiệp" value={data.card} onChange={(e) => canLeave() && openCard(Number(e.target.value))}>
+          {data.cards.map((c) => <option key={c.id} value={c.id}>Thiệp {c.id}: {c.name}</option>)}
+        </select>
+        <button type="button" onClick={addCard}>+ Thiệp mới</button>
+        {data.card > 1 && <button type="button" className="danger" onClick={removeCard}>Xoá thiệp</button>}
         <span role="status">{message || (dirty ? "Có thay đổi chưa lưu" : "")}</span>
-        <a href="/?to=Quý khách" target="_blank">Xem trước</a>
+        <a href={`/?c=${data.card}&to=Quý khách`} target="_blank">Xem trước</a>
         <button type="button" className="primary" onClick={save}>Lưu</button>
       </header>
       <aside>
@@ -372,7 +407,7 @@ export default function Admin() {
         <p className="stepno">Bước {index + 1}/{MENU.length}</p>
         <h2>{step.icon} {step.title}</h2>
         {current === "dashboard" && <Dashboard rows={data.rsvps} onRefresh={() => load(true)} onRemove={removeRow} />}
-        {current === "guests" && <GuestLinks />}
+        {current === "guests" && <GuestLinks key={data.card} card={data.card} />}
         {step.fields?.map((f) => field(f, form, change))}
         <div className="pager">
           <button type="button" disabled={index === 0} onClick={() => go(MENU[index - 1].id)}>← Bước trước</button>

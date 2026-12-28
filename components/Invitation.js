@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ALBUM, shortName } from "@/lib/config";
+import { ALBUM, shortName, youtubeId } from "@/lib/config";
 import { background } from "@/lib/patterns";
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -186,7 +186,7 @@ function Countdown({ target, style }) {
   );
 }
 
-function Rsvp({ guest }) {
+function Rsvp({ guest, card }) {
   const [attending, setAttending] = useState(true);
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
@@ -198,7 +198,7 @@ function Rsvp({ guest }) {
     setStatus("Đang gửi...");
     try {
       const body = Object.fromEntries(new FormData(form));
-      const res = await fetch("/api/rsvp", { method: "POST", body: JSON.stringify({ ...body, attending }) });
+      const res = await fetch("/api/rsvp", { method: "POST", body: JSON.stringify({ ...body, attending, card }) });
       if (!res.ok) throw new Error();
       form.reset();
       setAttending(true);
@@ -230,7 +230,20 @@ function Rsvp({ guest }) {
   );
 }
 
-export default function Invitation({ cfg, media, guest }) {
+// Trình phát chính thức của YouTube: phải hiển thị, khách có thể tắt
+function YouTube({ id }) {
+  const [on, setOn] = useState(true);
+  if (!on) return <button type="button" className="ytopen" onClick={() => setOn(true)}>♫ Bật nhạc</button>;
+  return (
+    <div className="ytplayer">
+      <button type="button" onClick={() => setOn(false)}>Tắt nhạc ×</button>
+      <iframe title="Nhạc nền" width="200" height="200" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"
+        src={`https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&playsinline=1`} />
+    </div>
+  );
+}
+
+export default function Invitation({ card, cfg, media, guest }) {
   const groom = shortName(cfg.groom, cfg.groomShort);
   const bride = shortName(cfg.bride, cfg.brideShort);
   const couple = `${groom}\n& ${bride}`;
@@ -246,6 +259,7 @@ export default function Invitation({ cfg, media, guest }) {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const audio = useRef(null);
+  const yt = youtubeId(cfg.youtube);
   const play = () => audio.current?.play().catch(() => {});
 
   useEffect(() => {
@@ -358,7 +372,7 @@ export default function Invitation({ cfg, media, guest }) {
             <p>Kính mời</p>
             <p className="script">{invitee}</p>
             <p>xác nhận để gia đình được đón tiếp chu đáo</p>
-            <Rsvp guest={guest} />
+            <Rsvp guest={guest} card={card} />
           </section>
         )}
 
@@ -370,7 +384,9 @@ export default function Invitation({ cfg, media, guest }) {
         </footer>
       </main>
 
-      {media.nhac && (
+      {yt && opened && <YouTube id={yt} />}
+
+      {!yt && media.nhac && (
         <div id="player">
           <button aria-label="Phát hoặc dừng nhạc" onClick={() => (playing ? audio.current.pause() : play())}>{playing ? "❚❚" : "▶"}</button>
           <span>{fmt(time)}</span>

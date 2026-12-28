@@ -1,4 +1,5 @@
-import { db } from "@/lib/db";
+import { cardId } from "@/lib/config";
+import { db, getSettings } from "@/lib/db";
 
 export async function POST(req) {
   const b = await req.json().catch(() => null);
@@ -9,8 +10,10 @@ export async function POST(req) {
     return Response.json({ error: "Dữ liệu không hợp lệ" }, { status: 400 });
   }
   try {
-    await db().execute("INSERT INTO rsvp (name, side, attending, qty, message) VALUES (?, ?, ?, ?, ?)",
-      [name, b.side, attending, qty, String(b.message ?? "").slice(0, 500)]);
+    const card = cardId(b.card);
+    if (!(await getSettings(card))) return Response.json({ error: "Thiệp không tồn tại" }, { status: 404 });
+    await db().execute("INSERT INTO rsvp (card, name, side, attending, qty, message) VALUES (?, ?, ?, ?, ?, ?)",
+      [card, name, b.side, attending, qty, String(b.message ?? "").slice(0, 500)]);
   } catch (e) {
     console.error(e);
     return Response.json({ error: "Không lưu được" }, { status: 500 });

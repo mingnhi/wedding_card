@@ -1,4 +1,4 @@
-import { SLOTS } from "@/lib/config";
+import { SLOTS, cardId, slotName } from "@/lib/config";
 import { db } from "@/lib/db";
 
 const MAX = 10 * 1024 * 1024;
@@ -22,7 +22,7 @@ export async function POST(req) {
   try {
     await db().query(
       "INSERT INTO media (slot, mime, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE mime = VALUES(mime), data = VALUES(data)",
-      [slot, mime, data]
+      [slotName(cardId(new URL(req.url).searchParams.get("c")), slot), mime, data]
     );
   } catch (e) {
     console.error(e);
