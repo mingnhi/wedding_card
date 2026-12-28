@@ -89,27 +89,6 @@ h2 {
     object-fit: cover
 }
 
-.arch {
-    border-radius: 999px 999px 12px 12px;
-    border: 1px solid var(--gold);
-    padding: 8px
-}
-
-.arch .photo {
-    border-radius: 999px 999px 8px 8px
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px
-}
-
-.grid .photo:first-child {
-    grid-column: span 2;
-    aspect-ratio: 4/3
-}
-
 .count {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -311,4 +290,327 @@ footer {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px
+}
+
+/* Khung ảnh */
+.hero {
+    margin: 22px 0
+}
+
+.frame-arch .frame {
+    border: 1px solid var(--gold);
+    border-radius: 999px 999px 12px 12px;
+    padding: 7px
+}
+
+.frame-arch .photo {
+    border-radius: 999px 999px 8px 8px
+}
+
+.frame-round .photo {
+    border-radius: 22px;
+    box-shadow: 0 8px 20px #0002
+}
+
+.frame-oval .frame {
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    padding: 6px
+}
+
+.frame-oval .photo {
+    border-radius: 50%
+}
+
+.frame-gold .frame {
+    border: 5px double var(--gold);
+    padding: 6px
+}
+
+.frame-polaroid .frame {
+    background: #fff;
+    padding: 9px 9px 34px;
+    box-shadow: 0 8px 20px #0003;
+    transform: rotate(-2deg)
+}
+
+.frame-polaroid .frame:nth-child(even) {
+    transform: rotate(2deg)
+}
+
+/* Album lướt */
+.carousel {
+    position: relative;
+    height: 340px;
+    perspective: 900px;
+    overflow: hidden;
+    margin: 0 -24px;
+    touch-action: pan-y
+}
+
+.slide {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 220px;
+    margin-left: -110px;
+    transition: transform .5s, opacity .5s
+}
+
+.arrows {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin-top: 8px
+}
+
+.arrows button, .close {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-size: 22px;
+    cursor: pointer
+}
+
+/* Hộp quà */
+.giftbox {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: inherit;
+    font: inherit
+}
+
+.giftbox span {
+    display: block;
+    font-size: 110px;
+    animation: wiggle 2s infinite
+}
+
+@keyframes wiggle {
+    0%, 70%, 100% {
+        transform: none
+    }
+
+    75% {
+        transform: rotate(-7deg)
+    }
+
+    85% {
+        transform: rotate(7deg)
+    }
+}
+
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: #0008;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px
+}
+
+.modal>div {
+    width: 100%;
+    max-width: 380px;
+    max-height: 90vh;
+    overflow: auto;
+    background: var(--cream);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 14px
+}
+
+.close {
+    display: block;
+    margin-left: auto
+}
+
+.gift {
+    margin: 12px 0
+}
+
+.gift img {
+    display: block;
+    width: 180px;
+    margin: 8px auto;
+    background: #fff;
+    padding: 8px;
+    border-radius: 10px
+}
+
+.gift a {
+    color: var(--red)
+}
+
+/* Kiểu bìa */
+#cover {
+    overflow: auto
+}
+
+#cover .card {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    margin: auto
+}
+
+.cover-songhy .card {
+    border: 1px solid var(--gold);
+    border-radius: 14px;
+    padding: 40px 16px;
+    overflow: hidden;
+    background: #ffffff0d
+}
+
+.hy {
+    position: absolute;
+    font-size: 170px;
+    line-height: 1;
+    color: var(--cream);
+    opacity: .12
+}
+
+.hy.a {
+    top: -30px;
+    left: -50px;
+    transform: rotate(30deg)
+}
+
+.hy.b {
+    bottom: -30px;
+    right: -50px;
+    transform: rotate(30deg)
+}
+
+#cover.cover-envelope {
+    background: var(--cream);
+    color: var(--red2)
+}
+
+#cover.cover-envelope .script {
+    color: var(--red)
+}
+
+#cover.cover-envelope .btn {
+    background: var(--red);
+    color: var(--cream);
+    margin-top: 10px
+}
+
+.envelope {
+    position: relative;
+    width: 280px;
+    height: 180px;
+    margin: 18px auto 0;
+    border-radius: 6px;
+    box-shadow: 0 12px 26px #0003;
+    background: conic-gradient(from 0deg at 50% 55%, #efe2d0 0 58deg, #e4d3bd 58deg 122deg, #d9c5ab 122deg 238deg, #e4d3bd 238deg 302deg, #efe2d0 302deg)
+}
+
+.seal {
+    position: absolute;
+    left: 50%;
+    top: 55%;
+    transform: translate(-50%, -50%);
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    border: 4px double #fff8;
+    background: var(--gold);
+    color: #fff;
+    font-size: 30px;
+    cursor: pointer
+}
+
+/* Khách mời, gia đình, lễ tiệc */
+.invitee {
+    margin-top: 22px;
+    padding: 14px;
+    border-top: 1px solid var(--gold);
+    border-bottom: 1px solid var(--gold)
+}
+
+.invitee .script, section>.script {
+    overflow-wrap: anywhere
+}
+
+.family {
+    font-size: 14px;
+    margin-bottom: 28px
+}
+
+.family>div+div {
+    border-left: 1px solid var(--gold)
+}
+
+.announce {
+    text-transform: uppercase;
+    font-size: 15px;
+    margin-bottom: 18px
+}
+
+.full {
+    font: 400 34px 'Cormorant Garamond', serif;
+    color: var(--red)
+}
+
+.event {
+    margin-bottom: 28px
+}
+
+.big {
+    font: 600 40px 'Cormorant Garamond', serif
+}
+
+.dday {
+    font: 600 52px 'Cormorant Garamond', serif
+}
+
+.copy {
+    padding: 8px 18px;
+    border: 1px solid var(--gold);
+    border-radius: 20px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer
+}
+
+/* Album */
+.album.mosaic, .album.grid4 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px
+}
+
+.album.mosaic>.frame:nth-child(3n+1) {
+    grid-column: span 2
+}
+
+.album.mosaic>.frame:nth-child(3n+1) .photo {
+    aspect-ratio: 4/3
+}
+
+.album.masonry {
+    columns: 2;
+    column-gap: 10px
+}
+
+.album.masonry>.frame {
+    break-inside: avoid;
+    margin-bottom: 10px
+}
+
+.album.masonry>.frame:nth-child(3n+2) .photo {
+    aspect-ratio: 1
+}
+
+.album.masonry>.frame:nth-child(3n) .photo {
+    aspect-ratio: 2/3
 }

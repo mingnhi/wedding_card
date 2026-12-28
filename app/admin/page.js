@@ -1,17 +1,64 @@
 "use client";
-import { useState } from "react";
-import { COLORS, SLOTS } from "@/lib/config";
+import { useEffect, useState } from "react";
+import { ALBUM, CEREMONY, COLORS, PARTY, PRESETS, SLOTS, STYLES, shortName } from "@/lib/config";
+import { background } from "@/lib/patterns";
 import "./admin.css";
 
-const TABS = { dashboard: "Tổng quan", info: "Thông tin", color: "Màu sắc", media: "Ảnh và nhạc" };
-const FIELDS = [
-  ["groom", "Tên chú rể"], ["bride", "Tên cô dâu"],
-  ["groomParents", "Bố mẹ chú rể", "area"], ["brideParents", "Bố mẹ cô dâu", "area"],
-  ["date", "Ngày giờ cưới", "datetime-local"], ["lunarText", "Ngày âm lịch"],
-  ["venue", "Tên nhà hàng"], ["address", "Địa chỉ"],
-  ["mapQuery", "Vị trí trên Google Maps (địa chỉ hoặc toạ độ)"],
-  ["timeline", "Lịch trình (mỗi dòng: giờ, dấu cách, nội dung)", "area"],
+const text = (key, label, extra) => ({ type: "text", key, label, ...extra });
+const area = (key, label, extra) => ({ type: "area", key, label, ...extra });
+const toggle = (key, label, hint) => ({ type: "toggle", key, label, hint });
+const choice = (key) => ({ type: "choice", key });
+const photo = (slot) => ({ type: "upload", slot });
+const card = (title, fields) => ({ type: "card", title, fields });
+
+const person = (side, title) => card(title, [
+  text(side, "Họ tên đầy đủ", { required: true }),
+  text(side + "Short", "Tên ngắn (để trống sẽ tự lấy)", { auto: side }),
+  text(side + "Title", "Danh xưng"),
+]);
+const family = (side, title) => card(title, [
+  text(side + "Father", "Họ tên bố"), text(side + "Mother", "Họ tên mẹ"),
+  text(side + "Home", "Địa chỉ gia đình"), text(side + "Rank", "Thứ bậc của con"),
+]);
+
+const CEREMONY_FIELDS = [area("intro", "Câu dẫn"), text("place", "Tên nơi tổ chức"), text("date", "Ngày", { input: "date" }),
+  text("time", "Giờ", { input: "time" }), text("address", "Địa chỉ")];
+const PARTY_FIELDS = [text("title", "Tiêu đề tiệc", { hint: "Ví dụ: Tiệc Nhà Trai. Có thể bỏ trống." }), text("date", "Ngày", { input: "date" }),
+  text("welcome", "Giờ đón khách", { input: "time" }), text("start", "Giờ khai tiệc", { input: "time" }), text("place", "Tên địa điểm"),
+  text("hall", "Sảnh / tầng"), text("address", "Địa chỉ"), text("mapQuery", "Vị trí Google Maps", { hint: "Để trống sẽ dùng tên địa điểm và địa chỉ. Có thể nhập toạ độ." })];
+
+const STEPS = [
+  { group: "Cốt lõi", id: "basic", title: "Thông tin cơ bản", missing: (f) => !f.groom || !f.bride,
+    fields: [person("groom", "Chú rể"), person("bride", "Cô dâu")] },
+  { group: "Cốt lõi", id: "hero", title: "Ảnh mở đầu thiệp", fields: [text("heroText", "Dòng chữ trên ảnh"), photo("anh-bia")] },
+  { group: "Cốt lõi", id: "family", title: "Thông tin gia đình",
+    fields: [family("groom", "Nhà trai"), family("bride", "Nhà gái"), area("announce", "Lời báo tin")] },
+  { group: "Cốt lõi", id: "ceremony", title: "Lễ Thành Hôn", missing: (f) => f.ceremonies.some((c) => !c.date),
+    fields: [{ type: "list", key: "ceremonies", name: "Lễ", blank: CEREMONY, fields: CEREMONY_FIELDS }, text("lunarText", "Ngày âm lịch")] },
+  { group: "Cốt lõi", id: "party", title: "Tiệc Cưới", missing: (f) => f.parties.some((p) => !p.date),
+    fields: [text("closing", "Câu chốt cuối thẻ tiệc"), toggle("showMap", "Hiện khung bản đồ Google Maps", "Tắt thì vẫn còn nút Chỉ đường."),
+      { type: "list", key: "parties", name: "Tiệc", blank: PARTY, fields: PARTY_FIELDS }] },
+  { group: "Cốt lõi", id: "couple", title: "Ảnh cô dâu chú rể", fields: [photo("chu-re"), photo("co-dau")] },
+  { group: "Cốt lõi", id: "album", title: "Album ảnh",
+    fields: [toggle("showAlbum", "Hiện album trên thiệp"), choice("album"), { type: "album" }] },
+  { group: "Cốt lõi", id: "gift", title: "Mừng cưới",
+    fields: [toggle("showGift", "Mừng cưới (QR chuyển khoản)"), choice("giftMode"),
+      card("Chú rể", [photo("qr-chu-re"), area("giftGroom", "Ngân hàng, số tài khoản, tên chủ tài khoản")]),
+      card("Cô dâu", [photo("qr-co-dau"), area("giftBride", "Ngân hàng, số tài khoản, tên chủ tài khoản")])] },
+  { group: "Cốt lõi", id: "countdown", title: "Đếm ngược",
+    fields: [toggle("showCountdown", "Đếm ngược ngày cưới"), text("countDate", "Ngày đích", { input: "date", hint: "Để trống sẽ lấy theo lễ cưới." }),
+      text("countTime", "Giờ đích", { input: "time" }), choice("countStyle")] },
+  { group: "Cốt lõi", id: "thanks", title: "Lời cảm ơn", fields: [area("thanks", "Lời cảm ơn cuối thiệp")] },
+  { group: "Cốt lõi", id: "music", title: "Nhạc nền", fields: [photo("nhac")] },
+  { group: "Mở rộng", id: "timeline", title: "Lịch trình",
+    fields: [toggle("showTimeline", "Hiện lịch trình"), area("timeline", "Mỗi dòng: giờ, dấu cách, nội dung", { rows: 6 })] },
+  { group: "Mở rộng", id: "rsvp", title: "Xác nhận tham dự", fields: [toggle("showRsvp", "Hiện form xác nhận")] },
+  { group: "Cài đặt", id: "look", title: "Giao diện", fields: [choice("cover"), choice("bg"), choice("frame")] },
+  { group: "Cài đặt", id: "color",title: "Màu sắc", fields: [{ type: "colors" }] },
 ];
+
+const MENU = [{ id: "dashboard", title: "Tổng quan", group: "" },
+  ...STEPS.slice(0, 13), { id: "guests", icon: "🔗", title: "Link mời khách", group: "Mở rộng" }, ...STEPS.slice(13)];
 
 // Chặn nội dung bị Excel hiểu thành công thức
 const cell = (v) => {
@@ -20,13 +67,94 @@ const cell = (v) => {
   return `"${s.replace(/"/g, '""')}"`;
 };
 
+function Dashboard({ rows, onRefresh, onRemove }) {
+  const going = rows.filter((r) => r.attending);
+  const people = (list) => list.reduce((sum, r) => sum + r.qty, 0);
+  const stats = [["Phản hồi", rows.length], ["Tổng khách đi", people(going)],
+    ["Khách nhà trai", people(going.filter((r) => r.side === "Nhà trai"))],
+    ["Khách nhà gái", people(going.filter((r) => r.side === "Nhà gái"))], ["Không tham dự", rows.length - going.length]];
+
+  function exportCsv() {
+    const lines = [["Họ tên", "Khách của", "Tham dự", "Số người", "Lời chúc"],
+      ...rows.map((r) => [r.name, r.side, r.attending ? "Có" : "Không", r.qty, r.message])];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = "khach-moi.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  return (
+    <>
+      <div className="stats">{stats.map(([label, v]) => <div className="card" key={label}><b>{v}</b>{label}</div>)}</div>
+      <div className="card">
+        <div className="actions">
+          <button type="button" onClick={onRefresh}>Làm mới</button>
+          <button type="button" onClick={exportCsv} disabled={!rows.length}>Tải file CSV</button>
+        </div>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Họ tên</th><th>Khách của</th><th>Số người</th><th>Lời chúc</th><th>Thời gian</th><th /></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.name}</td><td>{r.side}</td><td>{r.attending ? r.qty : "Vắng"}</td><td>{r.message}</td>
+                  <td>{new Date(r.created_at).toLocaleString("vi-VN")}</td>
+                  <td><button type="button" onClick={() => onRemove(r)}>Xoá</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!rows.length && <p>Chưa có khách xác nhận.</p>}
+      </div>
+    </>
+  );
+}
+
+function GuestLinks() {
+  const [names, setNames] = useState("");
+  const [copied, setCopied] = useState("");
+  const list = names.split("\n").map((n) => n.trim()).filter(Boolean);
+  const link = (name) => `${window.location.origin}/?to=${encodeURIComponent(name)}`;
+  async function copy(name) {
+    try {
+      await navigator.clipboard.writeText(link(name));
+      setCopied(name);
+    } catch {
+      window.prompt("Chép link này:", link(name));
+    }
+  }
+  return (
+    <div className="card">
+      <label htmlFor="names">Tên khách mời (mỗi dòng một người)</label>
+      <textarea id="names" rows={5} value={names} onChange={(e) => setNames(e.target.value)} placeholder={"Anh Nam\nGia đình cô Lan"} />
+      <small>Tên sẽ hiện ở bìa, đầu thiệp và form xác nhận. Link dùng địa chỉ bạn đang mở, nên hãy tạo link trên web đã đưa lên mạng.</small>
+      {list.map((name, i) => (
+        <div className="linkrow" key={i}>
+          <span><b>{name}</b><br />{link(name)}</span>
+          <button type="button" onClick={() => copy(name)}>{copied === name ? "Đã chép ✓" : "Chép link"}</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Admin() {
   const [password, setPassword] = useState("");
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
-  const [tab, setTab] = useState("dashboard");
+  const [current, setCurrent] = useState("dashboard");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState({});
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   async function api(url, options = {}) {
     const res = await fetch(url, { ...options, headers: { ...options.headers, "x-password": encodeURIComponent(password) } });
@@ -47,18 +175,20 @@ export default function Admin() {
     }
   }
 
-  async function save(e) {
-    e.preventDefault();
+  const change = (patch) => { setForm((f) => ({ ...f, ...patch })); setDirty(true); };
+
+  async function save() {
     setMessage("Đang lưu...");
     try {
       await api("/api/admin", { method: "PUT", body: JSON.stringify(form) });
-      setMessage("Đã lưu ✓ Tải lại trang thiệp để xem.");
-    } catch (err) {
-      setMessage(err.message);
+      setDirty(false);
+      setMessage(`✓ Đã lưu ${new Date().toLocaleTimeString("vi-VN")}`);
+    } catch (e) {
+      setMessage(e.message);
     }
   }
 
-  async function remove(row) {
+  async function removeRow(row) {
     if (!confirm(`Xoá xác nhận của ${row.name}?`)) return;
     try {
       await api(`/api/admin?id=${row.id}`, { method: "DELETE" });
@@ -68,17 +198,36 @@ export default function Admin() {
     }
   }
 
+  const say = (slot, t) => setStatus((s) => ({ ...s, [slot]: t }));
+
   async function upload(slot, file) {
     if (!file) return;
-    const say = (text) => setStatus((s) => ({ ...s, [slot]: text }));
-    say("Đang tải lên...");
+    say(slot, "Đang tải lên...");
     try {
       await api(`/api/upload?slot=${slot}`, { method: "POST", headers: { "content-type": file.type }, body: file });
-      say("Đã lưu ✓");
+      say(slot, "Đã lưu ✓");
       await load(true);
     } catch (e) {
-      say(e.message);
+      say(slot, e.message);
     }
+  }
+
+  async function removeMedia(slot) {
+    if (!confirm(`Xoá ${SLOTS[slot]}?`)) return;
+    try {
+      await api(`/api/admin?slot=${slot}`, { method: "DELETE" });
+      say(slot, "");
+      await load(true);
+    } catch (e) {
+      say(slot, e.message);
+    }
+  }
+
+  // Nhiều ảnh album: xếp vào các ô còn trống
+  async function uploadMany(files) {
+    const empty = ALBUM.filter((slot) => !data.media[slot]);
+    for (const [i, file] of [...files].slice(0, empty.length).entries()) await upload(empty[i], file);
+    say("album", files.length > empty.length ? `Album chỉ còn ${empty.length} chỗ trống` : "");
   }
 
   if (!data) {
@@ -95,120 +244,141 @@ export default function Admin() {
     );
   }
 
-  const rows = data.rsvps;
-  const going = rows.filter((r) => r.attending);
-  const people = (list) => list.reduce((sum, r) => sum + r.qty, 0);
-  const stats = [
-    ["Phản hồi", rows.length],
-    ["Tổng khách đi", people(going)],
-    ["Khách nhà trai", people(going.filter((r) => r.side === "Nhà trai"))],
-    ["Khách nhà gái", people(going.filter((r) => r.side === "Nhà gái"))],
-    ["Không tham dự", rows.length - going.length],
-  ];
+  const uploader = (slot) => (
+    <div className="upload" key={slot}>
+      <label htmlFor={slot}>{SLOTS[slot]}</label>
+      {data.media[slot] && (slot === "nhac" ? <audio controls src={data.media[slot]} /> : <img src={data.media[slot]} alt={SLOTS[slot]} />)}
+      <input id={slot} type="file" accept={slot === "nhac" ? "audio/mpeg" : "image/jpeg,image/png,image/webp"}
+        onChange={(e) => { upload(slot, e.target.files[0]); e.target.value = ""; }} />
+      {data.media[slot] && <button type="button" className="danger" onClick={() => removeMedia(slot)}>Xoá</button>}
+      <small role="status">{status[slot]}</small>
+    </div>
+  );
 
-  function exportCsv() {
-    const lines = [["Họ tên", "Khách của", "Tham dự", "Số người", "Lời chúc"],
-      ...rows.map((r) => [r.name, r.side, r.attending ? "Có" : "Không", r.qty, r.message])];
-    const csv = "\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = "khach-moi.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
+  // values/update cho phép dùng chung cho form chính và từng mục trong danh sách
+  function field(f, values, update, prefix = "") {
+    const id = prefix + f.key;
+    if (f.type === "card") {
+      return <div className="card" key={f.title}><h3>{f.title}</h3>{f.fields.map((x) => field(x, values, update, prefix))}</div>;
+    }
+    if (f.type === "upload") return uploader(f.slot);
+    if (f.type === "toggle") {
+      return (
+        <label className="toggle" key={id}>
+          <span><b>{f.label}</b><small>{f.hint}</small></span>
+          <input type="checkbox" role="switch" checked={values[f.key]} onChange={(e) => update({ [f.key]: e.target.checked })} />
+        </label>
+      );
+    }
+    if (f.type === "choice") {
+      const group = STYLES[f.key];
+      return (
+        <fieldset key={id}>
+          <legend>{group.label}</legend>
+          <div className="choices">
+            {Object.entries(group.options).map(([v, name]) => (
+              <button type="button" key={v} aria-pressed={values[f.key] === v} className={values[f.key] === v ? "on" : ""} onClick={() => update({ [f.key]: v })}>
+                {f.key === "bg" && <i className="swatch" style={background(v, values.gold, values.cream, data.media.nen)} />}
+                {f.key === "frame" && <i className={`shape ${v}`} />}
+                {name}
+              </button>
+            ))}
+          </div>
+          {f.key === "bg" && values.bg === "anh" && uploader("nen")}
+        </fieldset>
+      );
+    }
+    if (f.type === "album") {
+      return (
+        <div key="album">
+          <label htmlFor="many">Thêm nhiều ảnh một lúc (tối đa 10 ảnh)</label>
+          <input id="many" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { uploadMany(e.target.files); e.target.value = ""; }} />
+          <small role="status">{status.album}</small>
+          <div className="media">{ALBUM.map(uploader)}</div>
+        </div>
+      );
+    }
+    if (f.type === "colors") {
+      return (
+        <div key="colors">
+          <div className="choices">
+            {Object.entries(PRESETS).map(([name, colors]) => (
+              <button type="button" key={name} onClick={() => update(colors)}><i className="dot" style={{ background: colors.red }} />{name}</button>
+            ))}
+          </div>
+          <div className="colors">
+            {Object.entries(COLORS).map(([key, label]) => (
+              <div key={key}><label htmlFor={key}>{label}</label><input id={key} type="color" value={values[key]} onChange={(e) => update({ [key]: e.target.value })} /></div>
+            ))}
+          </div>
+          <div className="preview" style={{ background: values.cream, borderColor: values.gold }}>
+            <div style={{ background: values.red, color: values.cream }}>Xem trước màu thiệp</div>
+          </div>
+        </div>
+      );
+    }
+    if (f.type === "list") {
+      const list = values[f.key];
+      const set = (next) => update({ [f.key]: next });
+      return (
+        <div key={f.key}>
+          {list.map((item, i) => (
+            <div className="card" key={i}>
+              <div className="cardhead">
+                <h3>{f.name} {i + 1}</h3>
+                <button type="button" className="danger" onClick={() => confirm(`Xoá ${f.name} ${i + 1}?`) && set(list.filter((_, j) => j !== i))}>Xoá</button>
+              </div>
+              {f.fields.map((x) => field(x, item, (patch) => set(list.map((it, j) => (j === i ? { ...it, ...patch } : it))), `${f.key}-${i}-`))}
+            </div>
+          ))}
+          {list.length < 5 && <button type="button" className="add" onClick={() => set([...list, f.blank])}>+ Thêm {f.name.toLowerCase()}</button>}
+        </div>
+      );
+    }
+    return (
+      <div key={id}>
+        <label htmlFor={id}>{f.label}{f.required && " *"}</label>
+        {f.type === "area"
+          ? <textarea id={id} rows={f.rows || 3} value={values[f.key]} onChange={(e) => update({ [f.key]: e.target.value })} />
+          : <input id={id} type={f.input || "text"} value={values[f.key]} placeholder={f.auto && shortName(values[f.auto], "")} onChange={(e) => update({ [f.key]: e.target.value })} />}
+        {f.hint && <small>{f.hint}</small>}
+      </div>
+    );
   }
 
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const index = MENU.findIndex((m) => m.id === current);
+  const step = MENU[index];
+  const go = (id) => { setCurrent(id); window.scrollTo(0, 0); };
 
   return (
-    <div className="admin">
+    <div className="admin shell">
       <header>
-        <h2>Quản trị thiệp cưới</h2>
-        <a href="/" target="_blank">Xem thiệp ↗</a>
+        <b>囍 Quản trị thiệp cưới</b>
+        <span role="status">{message || (dirty ? "Có thay đổi chưa lưu" : "")}</span>
+        <a href="/?to=Quý khách" target="_blank">Xem trước</a>
+        <button type="button" className="primary" onClick={save}>Lưu</button>
       </header>
-      <nav>
-        {Object.entries(TABS).map(([key, label]) => (
-          <button key={key} type="button" className={tab === key ? "on" : ""} onClick={() => { setTab(key); setMessage(""); }}>{label}</button>
+      <aside>
+        {MENU.map((m, i) => (
+          <div key={m.id}>
+            {m.group && m.group !== MENU[i - 1]?.group && <p className="group">{m.group}</p>}
+            <button type="button" className={current === m.id ? "on" : ""} onClick={() => go(m.id)}>
+              <span>{m.icon}</span>{m.title}{m.missing?.(form) && <em>!</em>}
+            </button>
+          </div>
         ))}
-      </nav>
-      {message && <p role="status" className="notice">{message}</p>}
-
-      {tab === "dashboard" && (
-        <>
-          <div className="stats">
-            {stats.map(([label, value]) => <div className="card" key={label}><b>{value}</b>{label}</div>)}
-          </div>
-          <div className="card">
-            <div className="actions">
-              <button type="button" onClick={() => load(true)}>Làm mới</button>
-              <button type="button" onClick={exportCsv} disabled={!rows.length}>Tải file Excel (CSV)</button>
-            </div>
-            <div className="scroll">
-              <table>
-                <thead><tr><th>Họ tên</th><th>Khách của</th><th>Số người</th><th>Lời chúc</th><th>Thời gian</th><th /></tr></thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id}>
-                      <td>{r.name}</td>
-                      <td>{r.side}</td>
-                      <td>{r.attending ? r.qty : "Vắng"}</td>
-                      <td>{r.message}</td>
-                      <td>{new Date(r.created_at).toLocaleString("vi-VN")}</td>
-                      <td><button type="button" onClick={() => remove(r)}>Xoá</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!rows.length && <p>Chưa có khách xác nhận.</p>}
-          </div>
-        </>
-      )}
-
-      {(tab === "info" || tab === "color") && (
-        <form className="card" onSubmit={save}>
-          {tab === "info" && FIELDS.map(([key, label, type]) => (
-            <div key={key}>
-              <label htmlFor={key}>{label}</label>
-              {type === "area"
-                ? <textarea id={key} rows={key === "timeline" ? 6 : 3} value={form[key]} onChange={set(key)} />
-                : <input id={key} type={type || "text"} value={form[key]} onChange={set(key)} required={type === "datetime-local"} />}
-            </div>
-          ))}
-          {tab === "color" && (
-            <>
-              <div className="colors">
-                {Object.entries(COLORS).map(([key, label]) => (
-                  <div key={key}>
-                    <label htmlFor={key}>{label}</label>
-                    <input id={key} type="color" value={form[key]} onChange={set(key)} />
-                  </div>
-                ))}
-              </div>
-              <div className="preview" style={{ background: form.cream, borderColor: form.gold }}>
-                <div style={{ background: form.red, color: form.cream }}>{form.groom} &amp; {form.bride}</div>
-                <p style={{ color: form.red2 }}>Xem trước màu thiệp</p>
-              </div>
-            </>
-          )}
-          <button className="primary">Lưu thay đổi</button>
-        </form>
-      )}
-
-      {tab === "media" && (
-        <div className="media">
-          {Object.entries(SLOTS).map(([slot, label]) => (
-            <div className="card" key={slot}>
-              <label htmlFor={slot}>{label}</label>
-              {data.media[slot] && (slot === "nhac"
-                ? <audio controls src={data.media[slot]} />
-                : <img src={data.media[slot]} alt={label} />)}
-              <input id={slot} type="file" accept={slot === "nhac" ? "audio/mpeg" : "image/jpeg,image/png,image/webp"}
-                onChange={(e) => upload(slot, e.target.files[0])} />
-              <small role="status">{status[slot]}</small>
-            </div>
-          ))}
+      </aside>
+      <section className="content">
+        <p className="stepno">Bước {index + 1}/{MENU.length}</p>
+        <h2>{step.icon} {step.title}</h2>
+        {current === "dashboard" && <Dashboard rows={data.rsvps} onRefresh={() => load(true)} onRemove={removeRow} />}
+        {current === "guests" && <GuestLinks />}
+        {step.fields?.map((f) => field(f, form, change))}
+        <div className="pager">
+          <button type="button" disabled={index === 0} onClick={() => go(MENU[index - 1].id)}>← Bước trước</button>
+          <button type="button" className="primary" disabled={index === MENU.length - 1} onClick={() => go(MENU[index + 1].id)}>Bước tiếp →</button>
         </div>
-      )}
+      </section>
     </div>
   );
 }
