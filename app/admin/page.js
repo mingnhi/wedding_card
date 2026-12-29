@@ -44,7 +44,9 @@ const STEPS = [
   { group: "Cốt lõi", id: "gift",  title: "Mừng cưới",
     fields: [toggle("showGift", "Mừng cưới (QR chuyển khoản)"), choice("giftMode"),
       card("Chú rể", [photo("qr-chu-re"), area("giftGroom", "Ngân hàng, số tài khoản, tên chủ tài khoản")]),
-      card("Cô dâu", [photo("qr-co-dau"), area("giftBride", "Ngân hàng, số tài khoản, tên chủ tài khoản")])] },
+      card("Cô dâu", [photo("qr-co-dau"), area("giftBride", "Ngân hàng, số tài khoản, tên chủ tài khoản")])]
+  },
+      
   { group: "Cốt lõi", id: "countdown", title: "Đếm ngược",
     fields: [toggle("showCountdown", "Đếm ngược ngày cưới"), text("countDate", "Ngày đích", { input: "date", hint: "Để trống sẽ lấy theo lễ cưới." }),
       text("countTime", "Giờ đích", { input: "time" }), choice("countStyle")] },
