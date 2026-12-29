@@ -1,5 +1,5 @@
 import { cardId, slotName } from "@/lib/config";
-import { createCard, db, deleteCard, getMedia, getSettings, listCards, saveSettings } from "@/lib/db";
+import { createCard, db, deleteCard, getGuests, getMedia, getSettings, listCards, saveGuests, saveSettings } from "@/lib/db";
 
 const denied = (req) =>
   !process.env.ADMIN_PASSWORD || req.headers.get("x-password") !== encodeURIComponent(process.env.ADMIN_PASSWORD);
@@ -20,7 +20,7 @@ export const GET = (req) => run(req, async (params, card) => {
   const found = await getSettings(card);
   const id = found ? card : 1;
   const [rsvps] = await db().execute("SELECT * FROM rsvp WHERE card = ? ORDER BY created_at DESC, id DESC", [id]);
-  return { card: id, cards: await listCards(), rsvps, settings: found ?? await getSettings(1), media: await getMedia(id) };
+  return { card: id, cards: await listCards(), rsvps, settings: found ?? await getSettings(1), media: await getMedia(id), guests: await getGuests(id) };
 });
 
 // Tạo thiệp mới
@@ -35,5 +35,10 @@ export const DELETE = (req) => run(req, async (params, card) => {
   if (params.has("card")) await deleteCard(cardId(params.get("card")));
   else if (params.has("slot")) await db().execute("DELETE FROM media WHERE slot = ?", [slotName(card, params.get("slot"))]);
   else await db().execute("DELETE FROM rsvp WHERE id = ?", [Number(params.get("id")) || 0]);
+  return { ok: true };
+});
+
+export const PATCH = (req) => run(req, async (params, card) => {
+  await saveGuests(card, (await req.json()).guests);
   return { ok: true };
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ALBUM, shortName, youtubeId } from "@/lib/config";
-import { background } from "@/lib/patterns";
+import { background, coverArt, lace } from "@/lib/patterns";
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -127,27 +127,169 @@ function Place({ query, showMap }) {
   );
 }
 
-function Cover({ cfg, guest, couple, dateText, opened, onOpen }) {
-  const envelope = cfg.cover === "envelope";
+const initial = (name) => name.trim().split(/\s+/).pop().charAt(0);
+
+// Ba kiểu bìa mở bằng cách bấm dấu sáp hoặc nút buộc
+function SealedCover({ cfg, media, guest, names, couple, dateText, opened, onOpen }) {
+  const type = cfg.cover;
+  const image = media["bia-mo"] ? `url("${media["bia-mo"]}")` : coverArt(type, cfg);
+  const letters = `${initial(names[0])}&${initial(names[1])}`;
   return (
-    <div id="cover" className={`cover-${cfg.cover}${opened ? " open" : ""}`}>
-      <div className="card">
-        {cfg.cover === "songhy" && <><span className="hy a" aria-hidden="true">囍</span><span className="hy b" aria-hidden="true">囍</span></>}
+    <div id="cover" className={`sealed cover-${type}${opened ? " open" : ""}`}>
+      {["left", "right"].map((side) => <span key={side} className={`leaf ${side}`} aria-hidden="true"><i style={{ backgroundImage: image }} /></span>)}
+      <div className="sealtop">
         <p className="small">Thiệp mời cưới</p>
         <div className="script pre">{couple}</div>
         <p>{dateText}</p>
-        {envelope && (
-          <div className="envelope">
-            <button type="button" className="seal" aria-label="Chạm dấu sáp để mở" onClick={onOpen}>♡</button>
-          </div>
+      </div>
+      <button type="button" className="knot" onClick={onOpen} aria-label="Mở thiệp">
+        {type !== "wine" && (
+          <svg viewBox="0 0 400 180" aria-hidden="true">
+            {type === "ribbon" ? (
+              <g fill="var(--red)" stroke="var(--red2)" strokeWidth="2">
+                <path d="M-10 70H410V104H-10Z" />
+                <path d="M200 87C150 20 80 25 92 80C98 120 160 112 200 87ZM200 87C250 20 320 25 308 80C302 120 240 112 200 87Z" />
+                <path d="M188 95L130 178L152 170L166 184L206 100ZM212 95L270 178L248 170L234 184L194 100Z" />
+              </g>
+            ) : (
+              <g fill="none" stroke="#a9845a" strokeWidth="4" strokeLinecap="round">
+                <path d="M-10 90H410M-10 96H410" />
+                <path d="M200 92C150 40 100 55 120 85C135 105 175 100 200 92C250 40 300 55 280 85C265 105 225 100 200 92" />
+                <path d="M196 96Q180 125 172 140M204 96Q222 125 232 138" />
+              </g>
+            )}
+          </svg>
         )}
-        <p style={{ marginTop: envelope ? 12 : 28 }}>Trân trọng kính mời</p>
+        {type === "map" ? <span className="charm">✈️🌍</span> : <span className="wax">{letters}</span>}
+      </button>
+      <div className="sealbottom">
+        <p>Trân trọng kính mời</p>
         <p className="serif" style={{ fontSize: 26 }}>{guest || "Quý khách"}</p>
-        <button type="button" className="btn" onClick={onOpen}>Mở thiệp</button>
+        <p className="small">Chạm để mở thiệp</p>
       </div>
     </div>
   );
 }
+
+const Barcode = () => <span className="barcode" aria-hidden="true" />;
+
+function Cover({ cfg, media, guest, couple, dateText, opened, onOpen }) {
+  const type = cfg.cover;
+  const photo = media["anh-bia"];
+  return (
+    <div id="cover" className={`cover-${type}${opened ? " open" : ""}`}
+      style={type === "magazine" && photo ? { backgroundImage: `linear-gradient(#0003, #000a), url("${photo}")` } : undefined}>
+      {type === "door" && <><span className="leaf left" aria-hidden="true">囍</span><span className="leaf right" aria-hidden="true">囍</span></>}
+      <div className="card">
+        {type === "songhy" && <><span className="hy a" aria-hidden="true">囍</span><span className="hy b" aria-hidden="true">囍</span></>}
+        {type === "ticket" && <div className="strip">✈ Vé mời lên chuyến bay hạnh phúc</div>}
+        {type === "passport" && <div className="emblem" aria-hidden="true">♥</div>}
+        <p className="small">{type === "passport" ? "Hộ chiếu tình yêu" : "Thiệp mời cưới"}</p>
+        <div className="script pre">{couple}</div>
+        <p>{dateText}</p>
+        {type === "envelope" && (
+          <div className="envelope">
+            <button type="button" className="seal" aria-label="Chạm dấu sáp để mở" onClick={onOpen}>♡</button>
+          </div>
+        )}
+        <p style={{ marginTop: 20 }}>Trân trọng kính mời</p>
+        <p className="serif" style={{ fontSize: 26 }}>{guest || "Quý khách"}</p>
+        <button type="button" className="btn" onClick={onOpen}>Mở thiệp</button>
+        {type === "ticket" && <div className="stub"><Barcode /></div>}
+      </div>
+    </div>
+  );
+}
+
+function Hero({ cfg, media, couple, date, invitee }) {
+  const { dateText } = dateInfo(date);
+  const photo = media["anh-bia"];
+  const guest = (
+    <div className="invitee">
+      <p className="small">Trân trọng kính mời</p>
+      <p className="script">{invitee}</p>
+    </div>
+  );
+  if (cfg.hero === "ticket") {
+    const party = cfg.parties[0];
+    const times = [["Làm lễ", cfg.ceremonies[0]?.time], ["Đón khách", party?.welcome], ["Khai tiệc", party?.start]].filter(([, t]) => t);
+    return (
+      <section>
+        <div className="ticket">
+          <div className="strip">✈ {cfg.heroText}</div>
+          <h2>Thiệp Mời Cưới</h2>
+          <div className="window">{photo ? <img src={photo} alt="Ảnh cưới" /> : <span>☁ ♡ ☁</span>}</div>
+          <p className="label">Hành khách</p>
+          <p className="script pre">{couple}</p>
+          <p className="label">Ngày bay</p>
+          <p className="serif" style={{ fontSize: 26 }}>{dateText}</p>
+          <p className="label">Điểm đến</p>
+          <p className="serif" style={{ fontSize: 20 }}>{party?.place || cfg.ceremonies[0]?.place}</p>
+          <div className="times">{times.map(([label, t]) => <div key={label}><b>{t}</b>{label}</div>)}</div>
+          <div className="stub"><Barcode /><p>{dateText}</p></div>
+        </div>
+        {guest}
+      </section>
+    );
+  }
+  if (cfg.hero === "magazine") {
+    return (
+      <>
+        <div className="cover-photo" style={photo ? { backgroundImage: `linear-gradient(transparent 50%, #000b), url("${photo}")` } : undefined}>
+          <p className="small">{cfg.heroText}</p>
+          <div className="script pre">{couple}</div>
+          <p>{dateText}</p>
+        </div>
+        <section>{guest}</section>
+      </>
+    );
+  }
+  return (
+    <section className={cfg.hero === "lace" ? "dark" : undefined}>
+      <p className="small">{cfg.heroText}</p>
+      {cfg.hero !== "lace" && <div className="script pre">{couple}</div>}
+      <div className={cfg.hero === "lace" ? "hero frame-lace" : "hero"}><Photo src={photo} /></div>
+      {cfg.hero === "lace" && <div className="script pre">{couple}</div>}
+      <p className="serif" style={{ fontSize: 24 }}>{dateText}</p>
+      {guest}
+    </section>
+  );
+}
+
+// Dải 4 ngày, ngày cưới được đánh dấu
+function DateStrip({ date }) {
+  const [y, m, d] = date.split("-").map(Number);
+  const days = [-2, -1, 0, 1].map((step) => new Date(y, m - 1, d + step).getDate());
+  return (
+    <div className="datestrip">
+      <p className="small">Tháng {m} / {y}</p>
+      <div>{days.map((day, i) => <span key={i} className={i === 2 ? "on" : ""}>{day}</span>)}</div>
+    </div>
+  );
+}
+
+const icon = (label) => [[/đón/i, "🥂"], [/lễ|hôn/i, "💍"], [/tiệc/i, "🍽️"], [/ảnh/i, "📷"], [/nhảy|nhạc/i, "🎶"]].find(([re]) => re.test(label))?.[1] ?? "❀";
+
+function Timeline({ items, style }) {
+  if (style !== "center") {
+    return <ul className="timeline">{items.map(([t, label], i) => <li key={i}><time>{t}</time>{label}</li>)}</ul>;
+  }
+  return (
+    <ul className="midline">
+      {items.map(([t, label], i) => (
+        <li key={i}><time>{t}</time><span aria-hidden="true">{icon(label)}</span><p>{label}</p></li>
+      ))}
+    </ul>
+  );
+}
+
+const Petals = () => (
+  <div className="petals" aria-hidden="true">
+    {Array.from({ length: 14 }, (_, i) => (
+      <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-i * 1.3}s`, animationDuration: `${9 + (i % 5) * 2}s` }} />
+    ))}
+  </div>
+);
 
 function Calendar({ date }) {
   const [y, m, d] = date.slice(0, 10).split("-").map(Number);
@@ -231,9 +373,9 @@ function Rsvp({ guest, card }) {
 }
 
 // Trình phát chính thức của YouTube: phải hiển thị, khách có thể tắt
-function YouTube({ id }) {
-  const [on, setOn] = useState(true);
-  if (!on) return <button type="button" className="ytopen" onClick={() => setOn(true)}>♫ Bật nhạc</button>;
+function YouTube({ id, autoOpen }) {
+  const [on, setOn] = useState(autoOpen);
+  if (!on) return <button type="button" className="fab" aria-label="Bật nhạc" onClick={() => setOn(true)}>♫</button>;
   return (
     <div className="ytplayer">
       <button type="button" onClick={() => setOn(false)}>Tắt nhạc ×</button>
@@ -261,6 +403,11 @@ export default function Invitation({ card, cfg, media, guest }) {
   const audio = useRef(null);
   const yt = youtubeId(cfg.youtube);
   const play = () => audio.current?.play().catch(() => {});
+  const open = () => { setOpened(true); play(); };
+
+  useEffect(() => {
+    if (audio.current?.duration) setDuration(audio.current.duration);
+  }, []);
 
   useEffect(() => {
     document.body.classList.toggle("locked", !opened);
@@ -268,20 +415,12 @@ export default function Invitation({ card, cfg, media, guest }) {
 
   return (
     <>
-      <Cover cfg={cfg} guest={guest} couple={couple} dateText={dateText} opened={opened}
-        onOpen={() => { setOpened(true); play(); }} />
+      {["wine", "ribbon", "map"].includes(cfg.cover)
+        ? <SealedCover cfg={cfg} media={media} guest={guest} names={[groom, bride]} couple={couple} dateText={dateText} opened={opened} onOpen={open} />
+        : <Cover cfg={cfg} media={media} guest={guest} couple={couple} dateText={dateText} opened={opened} onOpen={open} />}
 
-      <main className={`frame-${cfg.frame}`} style={background(cfg.bg, cfg.gold, cfg.cream, media.nen)}>
-        <section>
-          <p className="small">{cfg.heroText}</p>
-          <div className="script pre">{couple}</div>
-          <div className="hero"><Photo src={media["anh-bia"]} /></div>
-          <p className="serif" style={{ fontSize: 24 }}>{dateText}</p>
-          <div className="invitee">
-            <p className="small">Trân trọng kính mời</p>
-            <p className="script">{invitee}</p>
-          </div>
-        </section>
+      <main className={`frame-${cfg.frame} div-${cfg.divider}${cfg.hero === "lace" ? " style-lace" : ""}`} style={{ ...background(cfg.bg, cfg.gold, cfg.cream, media.nen), "--lace": lace(cfg.gold, cfg.cream) }}>
+        <Hero cfg={cfg} media={media} couple={couple} date={date} invitee={invitee} />
 
         <section className="dark"><h2>Thông Tin Lễ Cưới</h2></section>
         <section>
@@ -324,7 +463,7 @@ export default function Invitation({ card, cfg, media, guest }) {
               </div>
             ))}
             <p>{cfg.lunarText}</p>
-            <Calendar date={date} />
+            {cfg.calStyle === "strip" ? <DateStrip date={date} /> : <Calendar date={date} />}
           </section>
         )}
 
@@ -338,6 +477,7 @@ export default function Invitation({ card, cfg, media, guest }) {
             <p className="serif" style={{ fontSize: 22, marginTop: 16 }}>{p.place}</p>
             {p.hall && <p>{p.hall}</p>}
             <p>{p.address}</p>
+            {i === 0 && media["dia-diem"] && <img className="venue" src={media["dia-diem"]} alt={p.place} />}
             <Place query={p.mapQuery || [p.place, p.address].filter(Boolean).join(", ")} showMap={cfg.showMap} />
             <p className="serif" style={{ marginTop: 18 }}>{cfg.closing}</p>
           </section>
@@ -353,9 +493,15 @@ export default function Invitation({ card, cfg, media, guest }) {
         {cfg.showTimeline && timeline.length > 0 && (
           <section>
             <h2>Lịch Trình Ngày Cưới</h2>
-            <ul className="timeline">
-              {timeline.map(([t, label], i) => <li key={i}><time>{t}</time>{label}</li>)}
-            </ul>
+            <Timeline items={timeline} style={cfg.timelineStyle} />
+          </section>
+        )}
+
+        {cfg.showDress && (
+          <section className="dresssec">
+            <h2>Trang Phục</h2>
+            <p>{cfg.dressNote}</p>
+            <div className="dress">{[1, 2, 3, 4, 5].map((n) => <span key={n} style={{ background: cfg["dress" + n] }} />)}</div>
           </section>
         )}
 
@@ -384,20 +530,28 @@ export default function Invitation({ card, cfg, media, guest }) {
         </footer>
       </main>
 
-      {yt && opened && <YouTube id={yt} />}
+      {cfg.petals && opened && <Petals />}
+      {yt && opened && <YouTube id={yt} autoOpen={cfg.ytStart === "open"} />}
 
       {!yt && media.nhac && (
-        <div id="player">
-          <button aria-label="Phát hoặc dừng nhạc" onClick={() => (playing ? audio.current.pause() : play())}>{playing ? "❚❚" : "▶"}</button>
-          <span>{fmt(time)}</span>
-          <input id="seek" type="range" aria-label="Tiến trình bài hát" min={0} max={duration || 0} value={time}
-            onChange={(e) => { audio.current.currentTime = Number(e.target.value); }} />
-          <span>{fmt(duration)}</span>
+        <>
+          {cfg.musicStyle === "bar" ? (
+            <div id="player">
+              <button aria-label="Phát hoặc dừng nhạc" onClick={() => (playing ? audio.current.pause() : play())}>{playing ? "❚❚" : "▶"}</button>
+              <span>{fmt(time)}</span>
+              <input id="seek" type="range" aria-label="Tiến trình bài hát" min={0} max={duration || 0} value={time}
+                onChange={(e) => { audio.current.currentTime = Number(e.target.value); }} />
+              <span>{fmt(duration)}</span>
+            </div>
+          ) : opened && (
+            <button type="button" className={`fab${playing ? " spin" : ""}`} aria-label={playing ? "Tắt nhạc" : "Bật nhạc"}
+              onClick={() => (playing ? audio.current.pause() : play())}>{playing ? "♫" : "▶"}</button>
+          )}
           <audio ref={audio} src={media.nhac} loop preload="auto"
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
             onDurationChange={(e) => setDuration(e.currentTarget.duration)}
-            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
-        </div>
+            onTimeUpdate={(e) => { setTime(e.currentTarget.currentTime); setDuration(e.currentTarget.duration || 0); }} />
+        </>
       )}
     </>
   );
